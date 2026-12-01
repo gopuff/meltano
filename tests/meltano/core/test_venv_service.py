@@ -60,6 +60,12 @@ class TestVenvService:
         for line in str(run.stdout).splitlines():
             assert not line.startswith("pip ")
 
+        # ensure that plugins on Python 3.12 can import both from the pinned setuptools
+        subprocess.run(
+            [venv_dir.joinpath("bin/python"), "-c", "import distutils, pkg_resources"],
+            check=True,
+        )
+
         assert subject.exec_path("some_exe").parts[-6:] == (
             ".meltano",
             "namespace",
