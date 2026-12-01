@@ -352,6 +352,12 @@ class TestTracker:
                 self.send_response(200, "OK")
                 self.end_headers()
 
+            def do_POST(self) -> None:  # noqa: N802
+                # snowplow-tracker 1.x emitters POST by default. Read the body before
+                # replying, or the connection can be reset while the client still sends
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                self.do_GET()
+
         server = server_lib.HTTPServer(("localhost", 0), HTTPRequestHandler)
         server_thread = Thread(
             target=server.serve_forever, kwargs={"poll_interval": 0.1}
@@ -377,6 +383,8 @@ class TestTracker:
         tracker.snowplow_tracker.emitters[0].on_failure = emitter_failure_callback
 
         tracker.track_command_event(CliEvent.started)
+        # 1.x emitters buffer events and only send once 10 are queued
+        tracker.snowplow_tracker.flush()
 
         server.shutdown()
         server_thread.join()
@@ -432,13 +440,13 @@ class TestTracker:
             assert isinstance(tracker.snowplow_tracker.emitters[0], Emitter)
             assert (
                 tracker.snowplow_tracker.emitters[0].endpoint
-                == "https://valid.endpoint:8080/i"
+                == "https://valid.endpoint:8080/com.snowplowanalytics.snowplow/tp2"
             )
 
             assert isinstance(tracker.snowplow_tracker.emitters[1], Emitter)
             assert (
                 tracker.snowplow_tracker.emitters[1].endpoint
-                == "https://other.endpoint/path/to/collector/i"
+                == "https://other.endpoint/path/to/collector/com.snowplowanalytics.snowplow/tp2"
             )
         finally:
             # Remove the seemingly valid emitters to prevent a logging error on exit.
