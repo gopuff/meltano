@@ -1,14 +1,8 @@
 name: Tests
 
 on:
-  pull_request:
-    paths:
-      - src/**
-      - tests/**
-      - noxfile.py
-      - pyproject.toml
-      - .github/workflows/test.yml
-      - .github/workflows/resources/constraints.txt
+  # No paths filter on pull requests: the v_2_16 ruleset requires this check, and a skipped workflow leaves it pending
+  pull_request: {}
   push:
     branches: [v_2_16]
     paths:
@@ -27,26 +21,14 @@ concurrency:
 
 jobs:
   tests:
-    # gopuff runs meltano on Python 3.12 (pyproject caps python <3.13) with a Postgres system database.
-    name: "Pytest on py3.12 (DB: postgresql)"
+    # gopuff runs meltano on Python 3.12 (pyproject caps python <3.13) with the default SQLite system database:
+    # data-platform doesn't set MELTANO_DATABASE_URI.
+    name: "Pytest on py3.12 (DB: sqlite)"
     runs-on: ubuntu-latest
     env:
       PYTEST_MARKERS: not concurrent
       FORCE_COLOR: 1
       PIP_CONSTRAINT: ${{ github.workspace }}/.github/workflows/resources/constraints.txt
-
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -d postgres -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
 
     steps:
     - name: Check out the repository
@@ -69,12 +51,6 @@ jobs:
     - name: Run pytest
       env:
         COLUMNS: 160
-        PYTEST_BACKEND: postgresql
-        POSTGRES_HOST_AUTH_METHOD: trust
-        POSTGRES_ADDRESS: localhost
-        POSTGRES_PORT: 5432
-        POSTGRES_USER: postgres
-        POSTGRES_PASSWORD: postgres
-        POSTGRES_DB: pytest_warehouse
+        PYTEST_BACKEND: sqlite
       run: nox -rs tests --python=3.12 -- -m "${{ env.PYTEST_MARKERS }}"
 

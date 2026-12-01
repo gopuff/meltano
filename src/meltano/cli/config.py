@@ -54,15 +54,18 @@ def _get_ctx_arg(*args: Any) -> click.core.Context:
     raise ValueError("No click.core.Context provided in *args")
 
 
-def _get_store_choices() -> list[SettingValueStore]:
+def _get_store_choices() -> list[str]:
     """Get a list of valid choices for the --store flag.
 
+    Click 8.2+ matches Enum choices by member name (`MELTANO_YML`), so the
+    choices are the stores' values (`meltano_yml`).
+
     Returns:
-        SettingValueStore.writables(), without meltano_env
+        The values of SettingValueStore.writables(), without meltano_env
     """
     writables = SettingValueStore.writables()
     writables.remove(SettingValueStore.MELTANO_ENV)
-    return writables
+    return [store.value for store in writables]
 
 
 def _use_meltano_env(func):
@@ -81,7 +84,7 @@ def _use_meltano_env(func):
 
     @wraps(func)
     def _wrapper(*args, **kwargs):
-        store = kwargs.pop("store")
+        store = SettingValueStore(kwargs.pop("store"))
         if store not in {SettingValueStore.MELTANO_YML, SettingValueStore.MELTANO_ENV}:
             return func(*args, **kwargs, store=store)
         ctx = _get_ctx_arg(*args)
@@ -299,7 +302,7 @@ def list_settings(ctx, extras: bool):
 @click.option(
     "--store",
     type=click.Choice(_get_store_choices()),
-    default=SettingValueStore.AUTO,
+    default=SettingValueStore.AUTO.value,
 )
 @click.pass_context
 @_use_meltano_env
@@ -334,7 +337,7 @@ def reset(ctx, store):
 @click.option(
     "--store",
     type=click.Choice(_get_store_choices()),
-    default=SettingValueStore.AUTO,
+    default=SettingValueStore.AUTO.value,
 )
 @click.pass_context
 @_use_meltano_env
@@ -392,7 +395,7 @@ def test(ctx):
 @click.option(
     "--store",
     type=click.Choice(_get_store_choices()),
-    default=SettingValueStore.AUTO,
+    default=SettingValueStore.AUTO.value,
 )
 @click.pass_context
 @_use_meltano_env
@@ -420,10 +423,10 @@ def unset(ctx, setting_name, store):
         fg="green",
     )
 
-    current_value, source = settings.get_with_source(name, session=session)
-    if source is not SettingValueStore.DEFAULT:
+    current_value, current_metadata = settings.get_with_metadata(name, session=session)
+    if current_metadata["source"] is not SettingValueStore.DEFAULT:
         click.secho(
-            f"Current value is now: {current_value!r} ({get_label(metadata)})",
+            f"Current value is now: {current_value!r} ({get_label(current_metadata)})",
             fg="yellow",
         )
     tracker.track_command_event(CliEvent.completed)

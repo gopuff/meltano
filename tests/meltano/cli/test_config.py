@@ -58,6 +58,74 @@ class TestCliConfig:
             in result.stdout
         )
 
+    @pytest.mark.parametrize(
+        ("store", "label"),
+        (("meltano_yml", "`meltano.yml`"), ("dotenv", "`.env`")),
+    )
+    def test_config_meltano_store(self, project: Project, cli_runner, store, label):
+        # Click 8.2+ matches Enum choices by name, so --store takes the values
+        result = cli_runner.invoke(
+            cli,
+            [
+                "config",
+                "meltano",
+                "set",
+                f"--store={store}",
+                "cli.log_config",
+                "log_config.yml",
+            ],
+        )
+        assert_cli_runner(result)
+        assert f"was set in {label}" in result.stdout
+
+        result = cli_runner.invoke(
+            cli, ["config", "meltano", "unset", f"--store={store}", "cli.log_config"]
+        )
+        assert_cli_runner(result)
+        assert f"in {label} was unset" in result.stdout
+
+    def test_config_meltano_reset_store(self, project: Project, cli_runner):
+        # Only `.env`: resetting `meltano.yml` would clear the class-scoped project's
+        # settings, such as default_environment, for the tests that follow
+        result = cli_runner.invoke(
+            cli, ["config", "meltano", "reset", "--store=dotenv"]
+        )
+        assert_cli_runner(result)
+        assert "settings in `.env` were reset" in result.stdout
+
+    def test_config_meltano_unset_reports_remaining_value(
+        self, project: Project, cli_runner
+    ):
+        for store, value in (
+            ("meltano_yml", "from_yml.yml"),
+            ("dotenv", "from_dotenv.yml"),
+        ):
+            result = cli_runner.invoke(
+                cli,
+                [
+                    "config",
+                    "meltano",
+                    "set",
+                    f"--store={store}",
+                    "cli.log_config",
+                    value,
+                ],
+            )
+            assert_cli_runner(result)
+
+        result = cli_runner.invoke(
+            cli, ["config", "meltano", "unset", "--store=dotenv", "cli.log_config"]
+        )
+        assert_cli_runner(result)
+        assert (
+            "Current value is now: 'from_yml.yml' (from `meltano.yml`)" in result.stdout
+        )
+
+        result = cli_runner.invoke(
+            cli, ["config", "meltano", "unset", "--store=meltano_yml", "cli.log_config"]
+        )
+        assert_cli_runner(result)
+
     def test_config_test(self, project: Project, cli_runner, tap):
         mock_invoke = mock.Mock()
         mock_invoke.sterr.at_eof.side_effect = True

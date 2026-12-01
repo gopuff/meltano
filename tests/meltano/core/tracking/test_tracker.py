@@ -328,10 +328,6 @@ class TestTracker:
         )
         assert passed
 
-    @pytest.mark.xfail(
-        reason="snowplow-tracker 1.x changed emitter behavior; gopuff runs with tracking off",
-        strict=False,
-    )
     @pytest.mark.parametrize(
         ("sleep_duration", "timeout_should_occur"),
         ((1.0, False), (5.0, True)),
@@ -355,6 +351,12 @@ class TestTracker:
                 sleep(sleep_duration)
                 self.send_response(200, "OK")
                 self.end_headers()
+
+            def do_POST(self) -> None:  # noqa: N802
+                # snowplow-tracker 1.x emitters POST by default. Read the body before
+                # replying, or the connection can be reset while the client still sends
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                self.do_GET()
 
         server = server_lib.HTTPServer(("localhost", 0), HTTPRequestHandler)
         server_thread = Thread(
@@ -381,6 +383,8 @@ class TestTracker:
         tracker.snowplow_tracker.emitters[0].on_failure = emitter_failure_callback
 
         tracker.track_command_event(CliEvent.started)
+        # 1.x emitters buffer events and only send once 10 are queued
+        tracker.snowplow_tracker.flush()
 
         server.shutdown()
         server_thread.join()
@@ -406,10 +410,6 @@ class TestTracker:
         monkeypatch.setenv("MELTANO_SEND_ANONYMOUS_USAGE_STATS", "True")
         assert get_source() == "env"
 
-    @pytest.mark.xfail(
-        reason="snowplow-tracker 1.x changed emitter behavior; gopuff runs with tracking off",
-        strict=False,
-    )
     def test_get_snowplow_tracker_invalid_endpoint(
         self, project: Project, caplog, monkeypatch
     ):
@@ -440,13 +440,13 @@ class TestTracker:
             assert isinstance(tracker.snowplow_tracker.emitters[0], Emitter)
             assert (
                 tracker.snowplow_tracker.emitters[0].endpoint
-                == "https://valid.endpoint:8080/i"
+                == "https://valid.endpoint:8080/com.snowplowanalytics.snowplow/tp2"
             )
 
             assert isinstance(tracker.snowplow_tracker.emitters[1], Emitter)
             assert (
                 tracker.snowplow_tracker.emitters[1].endpoint
-                == "https://other.endpoint/path/to/collector/i"
+                == "https://other.endpoint/path/to/collector/com.snowplowanalytics.snowplow/tp2"
             )
         finally:
             # Remove the seemingly valid emitters to prevent a logging error on exit.
