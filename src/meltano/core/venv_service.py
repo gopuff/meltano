@@ -57,7 +57,9 @@ def venv_platform_specs():
         raise Exception(f"Platform {system!r} not supported.") from ex
 
 
-PIP_PACKAGES = ("pip", "setuptools==57.5.0", "wheel")
+# Plugins on Python 3.12 import distutils (shimmed by setuptools) and pkg_resources (removed in setuptools 82).
+# 80.10.2 matches data-platform's setuptools<81 pin.
+PIP_PACKAGES = ("pip", "setuptools==80.10.2", "wheel")
 
 
 class VirtualEnv:
