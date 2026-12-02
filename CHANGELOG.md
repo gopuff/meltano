@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/) and [Keep a Changelog](http://keepachangelog.com/).
 
+## v2.16.0+gopuff.2 (2026-12-02)
+
+### Changes
+
+- Plugin venvs get `setuptools==80.10.2` instead of `57.5.0`, so plugins can import `distutils` and `pkg_resources`
+  on Python 3.12 (#21). data-platform's `addendum.Dockerfile` venv patches and target-snowflake's `setuptools<81`
+  are no longer needed.
+- `meltano discover <type>` and `meltano config <plugin> set|unset|reset --store=<store>` work again under Click 8.2+,
+  and `config unset` reports the value that remains from another store (#20)
+- Requires Python 3.12 (`python = ">=3.12,<3.13"`) (#20)
+- CI on Python 3.12: pytest against SQLite and the integration tests, including `meltano-run`, are required checks on
+  `v_2_16` (#20, #21)
+
 ## v2.16.0+gopuff.1 (2026-11-03)
 
 gopuff fork of upstream v2.16.0. Versions are `v<upstream>+gopuff.<n>`: bump `<n>` for each gopuff change on
